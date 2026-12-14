@@ -48,6 +48,8 @@ def authors = prop('authors', prop('mod_authors'))
 def credits = prop('mod_credits')
 def displayUrl = prop('mod_display_url')
 def logoFile = prop('mod_logo_file')
+def iconFile = prop('mod_icon_file')
+def bannerFile = prop('mod_banner_file')
 def description = prop('description', prop('mod_description', modName))
 def packDescription = prop('pack_description', modName)
 def packFormat = prop('pack_format')
@@ -89,6 +91,12 @@ if (!file('data').isDirectory()) {
 }
 if (logoFile && !file(logoFile).isFile()) {
     logger.warn("mod_logo_file '${logoFile}' does not exist at the repository root")
+}
+if (iconFile && !file(iconFile).isFile()) {
+    logger.warn("mod_icon_file '${iconFile}' does not exist at the repository root")
+}
+if (bannerFile && !file(bannerFile).isFile()) {
+    logger.warn("mod_banner_file '${bannerFile}' does not exist at the repository root")
 }
 
 // ---------------------------------------------------------------------------
@@ -254,6 +262,8 @@ def placeholders = [
         mod_license          : modLicense,
         mod_display_url      : displayUrl,
         mod_logo_file        : logoFile,
+        mod_icon_file        : iconFile,
+        mod_banner_file      : bannerFile,
         mod_credits          : credits,
         authors              : authors,
         description          : description,
@@ -283,8 +293,8 @@ def expandTemplate = { File template, Map<String, String> values ->
     return text
 }
 
-def stripLogoLine = { String text ->
-    text.replaceAll(/(?m)^logoFile=.*\r?\n/, '')
+def stripMetadataLine = { String text, String key ->
+    text.replaceAll(/(?m)^${java.util.regex.Pattern.quote(key)}=.*\r?\n/, '')
 }
 
 tasks.register('generatePackMetadata') {
@@ -298,8 +308,16 @@ tasks.register('generatePackMetadata') {
         def neoModsToml = expandTemplate(file('META-INF/neoforge.mods.toml'), placeholders)
         def fabricModJson = expandTemplate(file('fabric.mod.json'), placeholders)
         if (!logoFile) {
-            modsToml = stripLogoLine(modsToml)
-            neoModsToml = stripLogoLine(neoModsToml)
+            modsToml = stripMetadataLine(modsToml, 'logoFile')
+            neoModsToml = stripMetadataLine(neoModsToml, 'logoFile')
+        }
+        if (!iconFile) {
+            modsToml = stripMetadataLine(modsToml, 'iconFile')
+            neoModsToml = stripMetadataLine(neoModsToml, 'iconFile')
+        }
+        if (!bannerFile) {
+            modsToml = stripMetadataLine(modsToml, 'bannerFile')
+            neoModsToml = stripMetadataLine(neoModsToml, 'bannerFile')
         }
         writeUtf8(packMcmetaFile, packMcmeta)
         writeUtf8(fabricModJsonFile, fabricModJson)
@@ -433,8 +451,10 @@ tasks.register('stageCommon', Sync) {
     from('assets') { into 'assets' }
     from('data') { into 'data' }
     from(packMcmetaFile)
-    if (file('pack.png').isFile()) {
-        from('pack.png')
+    ['pack.png', logoFile, iconFile, bannerFile].unique().each { String name ->
+        if (name && file(name).isFile()) {
+            from(name) { includeEmptyDirs = false }
+        }
     }
     if (file('gunpack.meta.json').isFile()) {
         from('gunpack.meta.json')
